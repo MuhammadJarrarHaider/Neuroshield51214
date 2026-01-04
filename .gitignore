@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Optional: Documentation files (remove these lines if you want to push them)
+diagnose_issue.md
+ERROR_MESSAGES.md
+FILE_SCAN_FLOW_COMPLETE.md
+IMPLEMENTATION_SUMMARY.md
+ISSUE_RESOLVED.md
+MODEL_INTEGRATION_STATUS.md
+PDF_AUTO_GENERATION_CHANGES.md
+PERFORMANCE_FIXES.md
+PYTHON_BACKEND_DEPLOY.md
+QUICK_START.md
+STARTUP_CHECKLIST.md
+THRESHOLD_CONFIGURATION.md
+TROUBLESHOOTING.md
+test_api_speed.py
+
+# Keep important deployment guides
+!DEPLOYMENT_GUIDE_COMPLETE.md
+!DEPLOYMENT_SUMMARY.md
+!DEPLOY_NOW_CHECKLIST.md
+!GITHUB_UPLOAD_STRUCTURE.md
+!README.md
+!render.yaml
