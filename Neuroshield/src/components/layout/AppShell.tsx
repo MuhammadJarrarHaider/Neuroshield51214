@@ -29,7 +29,7 @@ import {
 import { Bell, LogOut, Search, Settings, User, Loader2, Sun, Moon, Hammer } from 'lucide-react';
 import { Logo } from '@/components/icons/Logo';
 import { mainNav, adminNav } from '@/config/nav';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
@@ -37,8 +37,51 @@ import { MaintenanceDialog } from '@/components/layout/MaintenanceDialog';
 import { MobileHeader } from '@/components/layout/MobileHeader';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { AdminMobileBottomNav } from '@/components/layout/AdminMobileBottomNav';
+import { db } from '@/lib/firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
 
 const STATIC_PROFILE_PIC_URL = '/images/rr.png';
+const ADMIN_INACTIVITY_TIMEOUT = 3 * 60 * 1000; // 3 minutes in milliseconds
+const EMAIL_VERIFIED_CACHE_KEY = 'neuroshield_email_verified';
+const EMAIL_VERIFIED_CACHE_DURATION = 5 * 60 * 1000; // 5 minutes cache for unverified users
+
+// Helper to get cached verification status
+// Once verified, cache is permanent for the session (no expiry check)
+const getCachedEmailVerified = (uid: string): boolean | null => {
+  try {
+    const cached = sessionStorage.getItem(`${EMAIL_VERIFIED_CACHE_KEY}_${uid}`);
+    if (cached) {
+      const { verified, timestamp } = JSON.parse(cached);
+      // If user is verified, trust the cache permanently (until logout clears it)
+      // Only apply expiry for unverified status to allow re-checking
+      if (verified === true) {
+        return true;
+      }
+      // For unverified users, check if cache is still valid
+      if (Date.now() - timestamp < EMAIL_VERIFIED_CACHE_DURATION) {
+        return verified;
+      }
+      // Cache expired for unverified status, remove it
+      sessionStorage.removeItem(`${EMAIL_VERIFIED_CACHE_KEY}_${uid}`);
+    }
+  } catch (e) {
+    console.warn('[AppShell] Error reading email verification cache:', e);
+  }
+  return null;
+};
+
+// Helper to set cached verification status
+const setCachedEmailVerified = (uid: string, verified: boolean): void => {
+  try {
+    sessionStorage.setItem(`${EMAIL_VERIFIED_CACHE_KEY}_${uid}`, JSON.stringify({
+      verified,
+      timestamp: Date.now()
+    }));
+  } catch (e) {
+    console.warn('[AppShell] Error setting email verification cache:', e);
+  }
+};
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, isAdmin, loading: authLoading, logout, settings, settingsLoading } = useAuthContext();
@@ -46,14 +89,157 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { isMobile, setOpenMobile, openMobile } = useSidebar();
   const { theme, setTheme } = useTheme();
+  const { toast } = useToast();
   const [mounted, setMounted] = useState(false);
+  const [firestoreEmailVerified, setFirestoreEmailVerified] = useState<boolean | null>(null);
+  const inactivityTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const verificationFetchedRef = useRef<string | null>(null); // Track which user we've fetched for
 
   const isAdminPage = pathname.startsWith('/admin');
+
+  // Admin inactivity auto-logout
+  const resetInactivityTimer = useCallback(() => {
+    if (inactivityTimerRef.current) {
+      clearTimeout(inactivityTimerRef.current);
+    }
+    
+    if (isAdminPage && isAdmin && user) {
+      inactivityTimerRef.current = setTimeout(async () => {
+        console.log('[AppShell] Admin inactivity timeout - logging out');
+        toast({
+          title: 'Session Expired',
+          description: 'You have been logged out due to inactivity.',
+          variant: 'destructive',
+          duration: 5000,
+        });
+        await logout();
+        router.push('/auth/login');
+      }, ADMIN_INACTIVITY_TIMEOUT);
+    }
+  }, [isAdminPage, isAdmin, user, logout, router, toast]);
+
+  // Set up activity listeners for admin pages
+  useEffect(() => {
+    if (!isAdminPage || !isAdmin || !user) {
+      // Clear timer if not on admin page
+      if (inactivityTimerRef.current) {
+        clearTimeout(inactivityTimerRef.current);
+        inactivityTimerRef.current = null;
+      }
+      return;
+    }
+
+    // Activity events to track
+    const activityEvents = ['mousedown', 'mousemove', 'keydown', 'scroll', 'touchstart', 'click'];
+    
+    // Reset timer on any activity
+    const handleActivity = () => {
+      resetInactivityTimer();
+    };
+
+    // Add event listeners
+    activityEvents.forEach(event => {
+      document.addEventListener(event, handleActivity);
+    });
+
+    // Start the initial timer
+    resetInactivityTimer();
+
+    // Cleanup
+    return () => {
+      activityEvents.forEach(event => {
+        document.removeEventListener(event, handleActivity);
+      });
+      if (inactivityTimerRef.current) {
+        clearTimeout(inactivityTimerRef.current);
+      }
+    };
+  }, [isAdminPage, isAdmin, user, resetInactivityTimer]);
 
   useEffect(() => {
     console.log('[AppShell] Theme provider mounted check.');
     setMounted(true);
   }, []);
+
+  // Fetch emailVerified status from Firestore with caching
+  // Skip Firestore call entirely for already-verified users (cached as true)
+  useEffect(() => {
+    const fetchEmailVerifiedStatus = async () => {
+      if (user && db) {
+        // Check sessionStorage cache first - verified users skip all checks
+        const cachedStatus = getCachedEmailVerified(user.uid);
+        if (cachedStatus === true) {
+          // User is verified - no need to check Firestore ever again this session
+          console.log('[AppShell] User already verified (cached). Skipping Firestore check.');
+          if (firestoreEmailVerified !== true) {
+            setFirestoreEmailVerified(true);
+          }
+          verificationFetchedRef.current = user.uid;
+          return;
+        }
+
+        // Check if we already fetched for this user in this session (for unverified users)
+        if (verificationFetchedRef.current === user.uid && firestoreEmailVerified !== null) {
+          console.log('[AppShell] Email verification already fetched for this user, skipping.');
+          return;
+        }
+
+        // Use cached unverified status if still valid
+        if (cachedStatus === false) {
+          console.log('[AppShell] Using cached unverified status');
+          setFirestoreEmailVerified(false);
+          verificationFetchedRef.current = user.uid;
+          return;
+        }
+
+        try {
+          // Create a timeout promise (5 seconds)
+          const timeoutPromise = new Promise<never>((_, reject) => {
+            setTimeout(() => reject(new Error('Firestore fetch timeout')), 5000);
+          });
+
+          // Race between Firestore fetch and timeout
+          const userDocRef = doc(db, 'users', user.uid);
+          const userDoc = await Promise.race([
+            getDoc(userDocRef),
+            timeoutPromise
+          ]);
+
+          if (userDoc.exists()) {
+            const emailVerified = userDoc.data().emailVerified;
+            console.log('[AppShell] Firestore emailVerified status:', emailVerified);
+            const verifiedStatus = emailVerified === true;
+            setFirestoreEmailVerified(verifiedStatus);
+            // Cache the result - verified status will be permanent, unverified will expire
+            setCachedEmailVerified(user.uid, verifiedStatus);
+            verificationFetchedRef.current = user.uid;
+          } else {
+            // User doc doesn't exist, default to false
+            console.warn('[AppShell] User doc does not exist, defaulting to unverified');
+            setFirestoreEmailVerified(false);
+            verificationFetchedRef.current = user.uid;
+          }
+        } catch (error) {
+          console.error('[AppShell] Error fetching emailVerified status:', error);
+          // On error or timeout, check Firebase Auth as fallback
+          console.log('[AppShell] Falling back to Firebase Auth emailVerified:', user.emailVerified);
+          const fallbackStatus = user.emailVerified || false;
+          setFirestoreEmailVerified(fallbackStatus);
+          verificationFetchedRef.current = user.uid;
+        }
+      } else if (user && !db) {
+        // If Firestore is not available, fall back to Firebase Auth
+        console.warn('[AppShell] Firestore not available, using Firebase Auth emailVerified');
+        setFirestoreEmailVerified(user.emailVerified || false);
+        verificationFetchedRef.current = user.uid;
+      } else {
+        setFirestoreEmailVerified(null);
+        verificationFetchedRef.current = null;
+      }
+    };
+
+    fetchEmailVerifiedStatus();
+  }, [user, firestoreEmailVerified]);
 
   useEffect(() => {
     if (isMobile && openMobile && typeof setOpenMobile === 'function') {
@@ -65,25 +251,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // This useEffect handles redirection based on auth state
   useEffect(() => {
-    console.log('[AppShell] Auth effect. Path:', pathname, 'AuthLoading:', authLoading, 'User:', user ? user.uid : 'null');
+    console.log('[AppShell] Auth effect. Path:', pathname, 'AuthLoading:', authLoading, 'User:', user ? user.uid : 'null', 'FirestoreVerified:', firestoreEmailVerified, 'isAdmin:', isAdmin);
 
+    // Wait for auth to resolve first
     if (authLoading) {
-      console.log('[AppShell] Auth is loading. No redirection action from AppShell effect yet.');
-      return; // Wait for auth to resolve before making redirection decisions
+      console.log('[AppShell] Auth loading. No redirection action yet.');
+      return;
+    }
+
+    // If there's a user, wait for Firestore status to resolve
+    if (user && firestoreEmailVerified === null) {
+      console.log('[AppShell] User exists but Firestore status loading. No redirection action yet.');
+      return;
     }
 
     const isAuthPage = pathname.startsWith('/auth/');
+    const isVerifyEmailPage = pathname === '/auth/verify-email';
+    const currentIsAdminPage = pathname.startsWith('/admin');
 
     if (!user && !isAuthPage) {
       console.log('[AppShell] Auth resolved: No user & not on auth page. Redirecting to /auth/login.');
       router.push('/auth/login');
-    } else if (user && isAuthPage) {
-      console.log('[AppShell] Auth resolved: User logged in but on auth page. Redirecting to /.');
-      router.push('/');
+    } else if (user && !firestoreEmailVerified && !isVerifyEmailPage && !currentIsAdminPage) {
+      // Check Firestore emailVerified status instead of Firebase Auth
+      // Don't redirect admins on admin pages to verification - they handle their own auth
+      console.log('[AppShell] Auth resolved: User email not verified in Firestore. Redirecting to /auth/verify-email.');
+      router.push('/auth/verify-email');
+    } else if (user && firestoreEmailVerified && isAuthPage && !isVerifyEmailPage) {
+      // Redirect verified users away from auth pages - admins go to admin dashboard, users go to user dashboard
+      const redirectPath = isAdmin ? '/admin/dashboard' : '/';
+      console.log('[AppShell] Auth resolved: User logged in and verified but on auth page. Redirecting to', redirectPath);
+      router.push(redirectPath);
     } else {
       console.log('[AppShell] Auth resolved: State OK for current page. No redirect needed from AppShell effect.');
     }
-  }, [user, authLoading, pathname, router]);
+  }, [user, authLoading, pathname, router, firestoreEmailVerified, isAdmin]);
 
 
   // --- Conditional rendering based on authentication status and current path ---
@@ -95,8 +297,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // 1. If auth is still loading (initial check or during login/logout/signup),
   //    and we are NOT on an auth page, show a global loader.
   //    Auth pages manage their own loading UI if `authLoading` is true.
-  if ((authLoading || settingsLoading) && !isAuthPage) {
-    console.log('[AppShell] Render Case 1: Auth or settings loading, not on auth page. Showing main loader.');
+  //    NOTE: Only wait for firestoreEmailVerified if there IS a user
+  const isFirestoreLoading = user && firestoreEmailVerified === null;
+  if ((authLoading || settingsLoading || isFirestoreLoading) && !isAuthPage) {
+    console.log('[AppShell] Render Case 1: Auth, settings, or Firestore loading, not on auth page. Showing main loader. authLoading:', authLoading, 'settingsLoading:', settingsLoading, 'isFirestoreLoading:', isFirestoreLoading);
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-16 w-16 animate-spin text-primary" />
@@ -128,7 +332,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   
   // 4. Auth resolved, USER exists, BUT on an auth page (redirect to dashboard is imminent or happening).
   //    Show a loader while the redirect from useEffect takes place.
+  //    Exception: Allow access to verify-email page if user is not verified
   if (user && isAuthPage) {
+    const isVerifyEmailPage = pathname === '/auth/verify-email';
+    
+    // Allow unverified users to stay on verify-email page (check Firestore status)
+    if (!firestoreEmailVerified && isVerifyEmailPage) {
+      console.log('[AppShell] Render Case 4a: User on verify-email page, not verified in Firestore. Rendering page.');
+      return <>{children}</>;
+    }
+    
     console.log('[AppShell] Render Case 4: Auth resolved, user exists, on auth page. Redirecting to dashboard. Showing loader.');
      return (
         <div className="flex min-h-screen w-full items-center justify-center bg-background">
@@ -150,17 +363,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
   
   // 6. If we reach here, it implies: !authLoading, USER exists, and NOT on an auth page.
-  //    A final check for user existence before rendering main app shell.
+  //    But we need to ensure Firestore verification status is loaded and user is verified
   if (!user) {
       // This case should ideally be caught by redirect logic if !isAuthPage.
       // It's a fallback if somehow user becomes null after initial checks on a protected route.
-      console.warn('[AppShell] Render Case 6 Fallback: User is unexpectedly null on a protected route. Path:', pathname);
+      console.warn('[AppShell] Render Case 6 Fallback: User is unexpectedly null. Path:', pathname);
       return (
         <div className="flex min-h-screen w-full items-center justify-center bg-background">
           <Loader2 className="h-16 w-16 animate-spin text-primary" />
           <p className="ml-3 text-muted-foreground">Verifying access credentials...</p>
         </div>
       );
+  }
+  
+  if (firestoreEmailVerified === null) {
+      // Still loading Firestore status
+      console.log('[AppShell] Render Case 6a: Firestore status still loading. Path:', pathname);
+      return (
+        <div className="flex min-h-screen w-full items-center justify-center bg-background">
+          <Loader2 className="h-16 w-16 animate-spin text-primary" />
+          <p className="ml-3 text-muted-foreground">Checking verification status...</p>
+        </div>
+      );
+  }
+
+  // 7. Check if user is verified before rendering main app
+  // Skip verification check for admin pages - they handle their own auth
+  if (!firestoreEmailVerified && !isAdminPage) {
+    console.log('[AppShell] Render Case 7: User not verified, redirecting to verification page.');
+    return (
+      <div className="flex min-h-screen w-full items-center justify-center bg-background">
+        <Loader2 className="h-16 w-16 animate-spin text-primary" />
+        <p className="ml-3 text-muted-foreground">Verifying email status...</p>
+      </div>
+    );
   }
 
   const currentNav = isAdminPage ? adminNav : mainNav;
@@ -188,7 +424,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <MaintenanceDialog isOpen={showMaintenance} />
       <Sidebar variant="sidebar" collapsible="icon" side="left">
         <SidebarHeader className="p-4 justify-between items-center">
-          <Link href="/" className="flex items-center gap-2">
+          <Link href={isAdminPage ? "/admin/dashboard" : "/"} className="flex items-center gap-2">
             <Logo className="h-8 w-8 text-primary" />
             <span className="font-bold text-xl text-primary group-data-[collapsible=icon]:hidden">NeuroShield</span>
           </Link>

@@ -79,10 +79,16 @@ export default function AdminDashboardPage() {
         const recentReportsQuery = query(reportsColl, where('createdAt', '>=', sevenDaysAgoTimestamp));
         
         const [userSnapshot, allReportsSnapshot, recentReportsSnapshot] = await Promise.all([
-          getCountFromServer(usersColl),
+          getDocs(usersColl), // Changed from getCountFromServer to getDocs to filter
           getDocs(reportsColl),
           getDocs(recentReportsQuery)
         ]);
+
+        // Filter users to only count verified ones
+        const verifiedUsersCount = userSnapshot.docs.filter(doc => {
+          const userData = doc.data();
+          return userData.emailVerified === true;
+        }).length;
 
         // --- Process All Reports for Total Stats ---
         const scanCount = allReportsSnapshot.size;
@@ -109,7 +115,7 @@ export default function AdminDashboardPage() {
             }
         });
         
-        setStats({ users: userSnapshot.data().count, scans: scanCount, threats: totalThreatCount });
+        setStats({ users: verifiedUsersCount, scans: scanCount, threats: totalThreatCount });
         setChartData(last7Days);
 
       } catch (error) {

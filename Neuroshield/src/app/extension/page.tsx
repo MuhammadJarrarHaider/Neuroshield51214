@@ -3,11 +3,10 @@
 import { AppShell } from '@/components/layout/AppShell';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Download, Chrome, Shield, Zap, Lock, CheckCircle } from 'lucide-react';
-import Link from 'next/link';
+import { Download, Globe, Shield, Zap, Lock, CheckCircle, FileDown, Link2 } from 'lucide-react';
 
 export default function ExtensionPage() {
-  const EXTENSION_DOWNLOAD_LINK = 'https://drive.google.com/uc?export=download&id=1-N0StokSncn98BP3oNBApF10uFNhl_z0';
+  const EXTENSION_DOWNLOAD_LINK = 'https://drive.google.com/uc?export=download&id=1R4_v04QgH2LFwfuERhLM09JNN8IuCUee';
 
   return (
     <AppShell>
@@ -17,7 +16,7 @@ export default function ExtensionPage() {
             NeuroShield Browser Extension
           </h1>
           <p className="text-muted-foreground text-base sm:text-lg max-w-2xl mx-auto">
-            Real-time URL threat detection powered by AI. Browse safely with instant security alerts.
+            Real-time protection for downloads and browsing. Scan EXE/DLL files and URLs automatically.
           </p>
           <p className="text-sm text-muted-foreground mt-2">
             Compatible with Chrome & Microsoft Edge
@@ -30,13 +29,13 @@ export default function ExtensionPage() {
             <div className="flex flex-col md:flex-row items-center gap-8">
               <div className="flex-shrink-0">
                 <div className="w-32 h-32 bg-primary/20 rounded-3xl flex items-center justify-center backdrop-blur-sm border-2 border-primary/30">
-                  <Chrome className="h-16 w-16 text-primary" />
+                  <Globe className="h-16 w-16 text-primary" />
                 </div>
               </div>
               <div className="flex-1 text-center md:text-left">
                 <h2 className="text-2xl sm:text-3xl font-bold mb-3">Download for Chrome & Edge</h2>
                 <p className="text-muted-foreground mb-6">
-                  Get instant protection while browsing. Scan URLs in real-time and stay safe from malicious websites. Works on both Chrome and Microsoft Edge browsers.
+                  Get instant protection while browsing. Automatically scans downloaded EXE and DLL files, plus real-time URL scanning when you visit websites.
                 </p>
                 <Button 
                   asChild 
@@ -54,17 +53,17 @@ export default function ExtensionPage() {
         </Card>
 
         {/* Features */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           <Card className="shadow-lg border-primary/20 card-hover-effect">
             <CardHeader>
               <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center mb-3">
-                <Zap className="h-6 w-6 text-primary" />
+                <FileDown className="h-6 w-6 text-primary" />
               </div>
-              <CardTitle className="text-lg">Real-Time Scanning</CardTitle>
+              <CardTitle className="text-lg">File Scanning</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground">
-                Instantly analyze URLs as you browse with our AI-powered threat detection engine.
+                Automatically scans EXE and DLL files when downloaded to detect malware before execution.
               </p>
             </CardContent>
           </Card>
@@ -72,13 +71,27 @@ export default function ExtensionPage() {
           <Card className="shadow-lg border-primary/20 card-hover-effect">
             <CardHeader>
               <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center mb-3">
-                <Shield className="h-6 w-6 text-primary" />
+                <Link2 className="h-6 w-6 text-primary" />
               </div>
-              <CardTitle className="text-lg">Advanced Protection</CardTitle>
+              <CardTitle className="text-lg">URL Scanning</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground">
-                Powered by NeuroShield AI and VirusTotal to detect malware, phishing, and malicious sites.
+                Real-time scanning of URLs when you visit websites to detect phishing and malicious sites.
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-lg border-primary/20 card-hover-effect">
+            <CardHeader>
+              <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center mb-3">
+                <Zap className="h-6 w-6 text-primary" />
+              </div>
+              <CardTitle className="text-lg">AI-Powered</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground">
+                Powered by NeuroShield AI and VirusTotal for advanced threat detection.
               </p>
             </CardContent>
           </Card>
@@ -92,7 +105,7 @@ export default function ExtensionPage() {
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground">
-                Your browsing data stays private. We only scan URLs you explicitly check.
+                Your browsing data stays private. Only scans downloads and URLs for threats.
               </p>
             </CardContent>
           </Card>
@@ -168,7 +181,7 @@ export default function ExtensionPage() {
                 <div>
                   <p className="font-semibold mb-1">You're All Set!</p>
                   <p className="text-sm text-muted-foreground">
-                    The NeuroShield extension is now active and protecting your browsing.
+                    The extension will now scan URLs when you visit sites and check EXE/DLL files when downloaded.
                   </p>
                 </div>
               </li>
@@ -181,7 +194,7 @@ export default function ExtensionPage() {
           <CardContent className="p-8 text-center">
             <h3 className="text-xl sm:text-2xl font-bold mb-3">Ready to Get Started?</h3>
             <p className="text-muted-foreground">
-              Download the extension and start browsing with AI-powered protection.
+              Download the extension and browse safely with automatic file and URL scanning.
             </p>
           </CardContent>
         </Card>

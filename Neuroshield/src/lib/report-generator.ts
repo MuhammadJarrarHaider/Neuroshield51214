@@ -106,18 +106,16 @@ export async function generateScanReportDocx(
   } else if (result.results && result.results['NeuroShield_AI_Model']) {
     const emberResult = result.results['NeuroShield_AI_Model'];
     
-    // Extract confidence from result if available (format: "Severity (XX.X%)")
+    // Extract verdict and remove percentage
     const resultText = emberResult.result || 'N/A';
-    const confidenceMatch = resultText.match(/\((\d+\.?\d*)%\)/);
-    const confidence = confidenceMatch ? confidenceMatch[1] + '%' : 'N/A';
+    const verdictWithoutPercentage = resultText.replace(/\s*\(\d+\.?\d*%\)/, '');
     
     children.push(
       new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         rows: [
           createInfoRow('AI Model:', emberResult.engine_name),
-          createInfoRow('Verdict:', resultText),
-          createInfoRow('Confidence:', confidence),
+          createInfoRow('Verdict:', verdictWithoutPercentage),
           createInfoRow('Detection Method:', emberResult.method === 'machine_learning' ? 'Machine Learning' : emberResult.method),
         ],
         borders: NO_BORDER,
@@ -293,10 +291,9 @@ export async function generateScanReportPdf(
   } else if (result.results && result.results['NeuroShield_AI_Model']) {
     const emberResult = result.results['NeuroShield_AI_Model'];
     
-    // Extract confidence from result if available (format: "Severity (XX.X%)")
+    // Extract verdict and remove percentage
     const resultText = emberResult.result || 'N/A';
-    const confidenceMatch = resultText.match(/\((\d+\.?\d*)%\)/);
-    const confidence = confidenceMatch ? confidenceMatch[1] + '%' : 'N/A';
+    const verdictWithoutPercentage = resultText.replace(/\s*\(\d+\.?\d*%\)/, '');
     
     autoTable(doc, {
       startY: finalY,
@@ -304,8 +301,7 @@ export async function generateScanReportPdf(
       headStyles: { fillColor: [74, 144, 217], fontStyle: 'bold' },
       body: [
         ['AI Model', emberResult.engine_name],
-        ['Verdict', resultText],
-        ['Confidence', confidence],
+        ['Verdict', verdictWithoutPercentage],
         ['Detection Method', emberResult.method === 'machine_learning' ? 'Machine Learning' : emberResult.method],
       ],
       styles: { fontSize: 11, cellPadding: 3 },

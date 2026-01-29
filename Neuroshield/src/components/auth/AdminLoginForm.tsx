@@ -4,7 +4,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
-import Link from 'next/link';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import {
@@ -19,8 +18,6 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { useState } from 'react';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
-import { useRouter } from 'next/navigation';
 
 const loginSchema = z.object({
   email: z.string().email({ message: 'Invalid email address.' }),
@@ -32,10 +29,7 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 export function AdminLoginForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [emailValue, setEmailValue] = useState(''); // Store email separately
   const { login } = useAuthContext();
-  const { toast } = useToast();
-  const router = useRouter();
   
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -47,8 +41,6 @@ export function AdminLoginForm() {
   });
 
   async function onSubmit(values: LoginFormValues) {
-    // Store email before submission
-    setEmailValue(values.email);
     setIsSubmitting(true);
     
     try {

@@ -23,7 +23,7 @@ HTML_TEMPLATE = '''
 <!DOCTYPE html>
 <html>
 <head>
-    <title>EMBER Malware Scanner</title>
+    <title>NeuroShield Malware Scanner</title>
     <style>
         * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
         body { 
@@ -81,7 +81,7 @@ HTML_TEMPLATE = '''
 </head>
 <body>
     <div class="container">
-        <h1>🛡️ EMBER Malware Scanner</h1>
+        <h1>🛡️ NeuroShield Malware Scanner</h1>
         <p class="subtitle">Upload a Windows executable (.exe, .dll) to scan for malware</p>
         
         <form id="uploadForm" enctype="multipart/form-data">
@@ -258,7 +258,7 @@ def test():
     response_time = (time.time() - start) * 1000
     return jsonify({
         "status": "ok",
-        "message": "EMBER API is running",
+        "message": "NeuroShield API is running",
         "response_time_ms": round(response_time, 2),
         "scanner_ready": scanner is not None
     })
@@ -269,16 +269,19 @@ def main():
     global scanner
     
     import argparse
-    parser = argparse.ArgumentParser(description="EMBER Malware Scanner Web Interface")
-    parser.add_argument("--host", default="0.0.0.0", help="Host to bind to")
-    parser.add_argument("--port", type=int, default=5000, help="Port to bind to")
+    parser = argparse.ArgumentParser(description="NeuroShield Malware Scanner Web Interface")
+    parser.add_argument("--host", default="127.0.0.1", help="Host to bind to")
+    parser.add_argument("--port", type=int, default=None, help="Port to bind to")
     parser.add_argument("--model", default="xgboost_model.pkl", help="Model file")
     parser.add_argument("--scaler", default="scaler.pkl", help="Scaler file")
     
     args = parser.parse_args()
     
+    # Use PORT from environment (Render) or command line arg or default
+    port = args.port or int(os.environ.get('PORT', 5000))
+    
     print("=" * 50)
-    print("EMBER Malware Scanner - Web Interface")
+    print("NeuroShield Malware Scanner - Web Interface")
     print("=" * 50)
     
     # Initialize scanner
@@ -286,10 +289,10 @@ def main():
     scanner = MalwareScanner(args.model, args.scaler)
     print(f"Scanner ready! Features: {len(scanner.feature_names)}")
     
-    print(f"\n🌐 Open your browser to: http://{args.host}:{args.port}")
+    print(f"\n🌐 Server starting on: http://{args.host}:{port}")
     print("Press Ctrl+C to stop\n")
     
-    app.run(host=args.host, port=args.port, debug=False)
+    app.run(host=args.host, port=port, debug=False)
 
 
 if __name__ == '__main__':

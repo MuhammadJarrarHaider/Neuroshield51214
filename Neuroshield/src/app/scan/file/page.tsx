@@ -244,15 +244,14 @@ export default function FileScanPage() {
               {scanResult.results?.['NeuroShield_AI_Model'] && (() => {
                 const emberResult = scanResult.results['NeuroShield_AI_Model'];
                 const resultText = emberResult.result || 'N/A';
-                const confidenceMatch = resultText.match(/\((\d+\.?\d*)%\)/);
-                const confidence = confidenceMatch ? confidenceMatch[1] + '%' : null;
+                // Remove percentage from verdict text
+                const verdictWithoutPercentage = resultText.replace(/\s*\(\d+\.?\d*%\)/, '');
                 
                 return (
                   <div className="text-sm sm:text-base mb-4 p-3 bg-primary/5 rounded-lg border border-primary/20">
                     <strong className="text-primary">NeuroShield AI Analysis:</strong>
                     <div className="mt-2 space-y-1 text-xs sm:text-sm">
-                      <p><strong>Verdict:</strong> {resultText}</p>
-                      {confidence && <p><strong>Confidence:</strong> {confidence}</p>}
+                      <p><strong>Verdict:</strong> {verdictWithoutPercentage}</p>
                       <p><strong>Detection Method:</strong> {emberResult.method === 'machine_learning' ? 'Machine Learning' : emberResult.method}</p>
                       <p><strong>Engine:</strong> {emberResult.engine_name}</p>
                     </div>

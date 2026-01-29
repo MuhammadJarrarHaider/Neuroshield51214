@@ -17,22 +17,39 @@ export default function AdminGatePage() {
   const router = useRouter();
   const { toast } = useToast();
 
-  const handlePasswordSubmit = (e: React.FormEvent) => {
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setError('');
 
-    // Simulate a network delay
-    setTimeout(() => {
-      if (password === 'Jarrar@$26') {
+    try {
+      // Verify password server-side
+      const response = await fetch('/api/admin/verify-gate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+
+      const result = await response.json();
+
+      if (response.ok && result.success) {
         toast({ title: 'Gate Unlocked', description: 'Redirecting to Admin Terminal...' });
         router.push('/auth/admin-login');
+      } else if (response.status === 429) {
+        // Rate limited
+        setError(result.error || 'Too many attempts. Please wait before trying again.');
+        toast({ title: 'Rate Limited', description: result.error, variant: 'destructive' });
+        setIsLoading(false);
       } else {
         setError('Incorrect password. Access denied.');
         toast({ title: 'Access Denied', description: 'The password you entered is incorrect.', variant: 'destructive' });
         setIsLoading(false);
       }
-    }, 500);
+    } catch (err) {
+      setError('Connection error. Please try again.');
+      toast({ title: 'Error', description: 'Could not verify password. Please try again.', variant: 'destructive' });
+      setIsLoading(false);
+    }
   };
 
   return (

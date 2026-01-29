@@ -117,7 +117,7 @@ export default function DashboardPage() {
                   whileHover={{ scale: 1.02, x: 5 }}
                   transition={{ duration: 0.2 }}
                 >
-                  <span className="text-foreground font-medium text-sm sm:text-base">AI Analysis Engine:</span>
+                  <span className="text-foreground font-medium text-sm sm:text-base">AI Analysis:</span>
                   <span className="text-green-400 font-semibold flex items-center gap-2 text-sm sm:text-base">
                     <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
                     Optimal

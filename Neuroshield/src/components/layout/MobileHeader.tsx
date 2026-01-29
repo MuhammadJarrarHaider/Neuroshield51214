@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, X, LogOut, Settings, Sun, Moon } from 'lucide-react';
@@ -24,9 +24,9 @@ export function MobileHeader({ user, isAdmin, onLogout }: MobileHeaderProps) {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
-  useState(() => {
+  useEffect(() => {
     setMounted(true);
-  });
+  }, []);
 
   const isAdminPage = pathname.startsWith('/admin');
   const currentNav = isAdminPage ? adminNav : mainNav;

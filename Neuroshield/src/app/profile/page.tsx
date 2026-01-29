@@ -22,7 +22,7 @@ interface UserProfileData {
 const STATIC_PROFILE_PIC_URL = '/images/rr.png';
 
 export default function ProfilePage() {
-  const { user: authUser, loading: authLoading } = useAuthContext();
+  const { user: authUser, isAdmin, loading: authLoading } = useAuthContext();
   const router = useRouter();
   const [profileData, setProfileData] = useState<UserProfileData | null>(null);
   const [dataFetchLoading, setDataFetchLoading] = useState(true);
@@ -44,7 +44,7 @@ export default function ProfilePage() {
         uid: authUser.uid,
         name: authUser.displayName || 'Operative',
         email: authUser.email || 'N/A',
-        role: authUser.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL || authUser.email === 'admin@neuroshield.io' ? 'Administrator' : 'Analyst',
+        role: isAdmin ? 'Administrator' : 'Analyst',
         joinDate: joinDate,
         avatarUrl: currentAvatarUrl,
         bio: 'Specializing in advanced threat detection and AI-driven cybersecurity analysis. Keeping the digital world safe, one scan at a time.',
@@ -55,7 +55,7 @@ export default function ProfilePage() {
     } finally {
         setDataFetchLoading(false);
     }
-  }, [authUser]);
+  }, [authUser, isAdmin]);
 
   useEffect(() => {
     if (authLoading) {

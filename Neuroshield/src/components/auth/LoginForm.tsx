@@ -32,7 +32,6 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 export function LoginForm() {
   const [isSubmittingEmail, setIsSubmittingEmail] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [emailValue, setEmailValue] = useState(''); // Store email separately
   const { login } = useAuthContext();
   
   const form = useForm<LoginFormValues>({
@@ -55,8 +54,6 @@ export function LoginForm() {
       sessionStorage.setItem('hasAttemptedLogin', 'true');
     }
     
-    // Store email before submission
-    setEmailValue(values.email);
     setIsSubmittingEmail(true);
     
     try {

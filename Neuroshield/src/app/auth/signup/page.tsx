@@ -15,7 +15,9 @@ export default function SignupPage() {
 
   useEffect(() => {
     if (!loading && user) {
-      router.push('/'); // Redirect if already logged in
+      // After signup, always redirect to verification page
+      // The verification page will handle checking actual verification status
+      router.push('/auth/verify-email');
     }
   }, [user, loading, router]);
   

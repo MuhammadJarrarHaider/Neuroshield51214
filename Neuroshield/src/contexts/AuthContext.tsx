@@ -11,6 +11,7 @@ import {
   signOut,
   updateProfile,
   sendPasswordResetEmail,
+  sendEmailVerification,
   type User as FirebaseUser,
   type AuthError,
 } from 'firebase/auth';
@@ -39,6 +40,24 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const STATIC_PROFILE_PIC_URL = '/images/rr.png';
+const EMAIL_VERIFIED_CACHE_KEY = 'neuroshield_email_verified';
+
+// Helper to clear all email verification caches on logout
+const clearAllEmailVerificationCaches = (): void => {
+  try {
+    // Clear all cached email verification entries from sessionStorage
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const key = sessionStorage.key(i);
+      if (key && key.startsWith(EMAIL_VERIFIED_CACHE_KEY)) {
+        keysToRemove.push(key);
+      }
+    }
+    keysToRemove.forEach(key => sessionStorage.removeItem(key));
+  } catch (e) {
+    console.warn('[AuthContext] Error clearing email verification caches:', e);
+  }
+};
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<FirebaseUser | null>(null);
@@ -92,7 +111,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setIsAdmin(userRole === 'admin');
           setUser(currentUser);
 
-          // Update last login time. Use set with merge to create doc if it doesn't exist.
+          // Update last login time only - DO NOT update emailVerified here
+          // emailVerified should only be updated from the verification page
           await setDoc(userDocRef, { 
               lastLogin: serverTimestamp(),
               email: currentUser.email,
@@ -184,6 +204,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         photoURL: STATIC_PROFILE_PIC_URL,
       });
       
+      // Send email verification
+      await sendEmailVerification(userCredential.user);
+      
       if (db) {
         const userDocRef = doc(db, 'users', userCredential.user.uid);
         await setDoc(userDocRef, {
@@ -192,12 +215,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             displayName: callsign,
             profilePicUrl: STATIC_PROFILE_PIC_URL,
             role: 'user', // New signups are always 'user'
+            emailVerified: false, // Initially not verified
             createdAt: serverTimestamp(),
             lastLogin: serverTimestamp(),
         });
       }
 
-      toast({ title: 'Signup Successful', description: 'Your NeuroShield ID has been created.', duration: 3000 });
+      toast({ title: 'Signup Successful', description: 'Please check your email to verify your account.', duration: 5000 });
       // State update will be handled by onAuthStateChanged listener
     } catch (error) {
       const authError = error as AuthError;
@@ -215,6 +239,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const logout = async () => {
     setLoading(true);
     try {
+      // Clear email verification cache on logout
+      clearAllEmailVerificationCaches();
+      
       await signOut(auth);
       toast({ title: 'Logged Out', description: 'Connection terminated securely.', duration: 3000 });
       // onAuthStateChanged will handle setting user to null and loading to false

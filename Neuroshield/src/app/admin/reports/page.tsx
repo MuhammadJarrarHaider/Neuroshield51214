@@ -31,6 +31,7 @@ export default function AdminReportCenterPage() {
   const { toast } = useToast();
   const [allReports, setAllReports] = useState<SavedReport[]>([]);
   const [userMap, setUserMap] = useState<UserMap>({});
+  const [verifiedUserIds, setVerifiedUserIds] = useState<Set<string>>(new Set());
   const [isLoadingReports, setIsLoadingReports] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
@@ -64,14 +65,21 @@ export default function AdminReportCenterPage() {
       const usersRef = collection(db, 'users');
       const usersSnapshot = await getDocs(usersRef);
       const fetchedUserMap: UserMap = {};
+      const verifiedUserIds = new Set<string>(); // Track verified user IDs
+      
       usersSnapshot.forEach(doc => {
         const data = doc.data();
         fetchedUserMap[doc.id] = {
           email: data.email || 'N/A',
           displayName: data.displayName || 'N/A',
         };
+        // Track verified users
+        if (data.emailVerified === true) {
+          verifiedUserIds.add(doc.id);
+        }
       });
       setUserMap(fetchedUserMap);
+      setVerifiedUserIds(verifiedUserIds);
       
       // Fetch all reports
       const reportsRef = collection(db, 'scanReports');
@@ -79,7 +87,13 @@ export default function AdminReportCenterPage() {
       const q = query(reportsRef, orderBy('createdAt', 'desc'));
       
       const querySnapshot = await getDocs(q);
-      const fetchedReports: SavedReport[] = querySnapshot.docs.map(doc => {
+      const fetchedReports: SavedReport[] = querySnapshot.docs
+        .filter(doc => {
+          const data = doc.data();
+          // Only include reports from verified users
+          return verifiedUserIds.has(data.userId);
+        })
+        .map(doc => {
         const data = doc.data();
 
         const reportDataObject: ScanFileOutput | ScanUrlOutput = data.reportData || {
@@ -237,7 +251,7 @@ export default function AdminReportCenterPage() {
                 System Report Archive
               </h1>
               <p className="text-muted-foreground mt-1">
-                Browse, filter, and manage all reports submitted by all users.
+                Browse, filter, and manage all reports submitted by verified users.
               </p>
             </div>
             <Button onClick={fetchAdminData} variant="outline" disabled={isLoadingReports}>
@@ -267,7 +281,9 @@ export default function AdminReportCenterPage() {
                       <SelectTrigger className="bg-input/50 border-primary/30"><SelectValue placeholder="Filter by User..." /></SelectTrigger>
                       <SelectContent>
                           <SelectItem value="all">All Users</SelectItem>
-                          {Object.entries(userMap).map(([uid, user]) => (
+                          {Object.entries(userMap)
+                            .filter(([uid]) => verifiedUserIds.has(uid)) // Only show verified users
+                            .map(([uid, user]) => (
                               <SelectItem key={uid} value={uid}>{user.displayName} ({user.email})</SelectItem>
                           ))}
                       </SelectContent>

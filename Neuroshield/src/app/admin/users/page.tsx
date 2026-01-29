@@ -43,6 +43,7 @@ export interface NeuroUser {
   profilePicUrl?: string;
   role: 'admin' | 'user';
   reportCount: number;
+  emailVerified?: boolean;
 }
 
 
@@ -102,16 +103,20 @@ export default function AdminUsersPage() {
           lastLogin: lastLogin,
           profilePicUrl: user.profilePicUrl || '/images/rr.png',
           reportCount: reportCounts.get(user.uid) || 0,
+          emailVerified: user.emailVerified === true, // Only true if explicitly set to true
         };
       });
 
-      usersWithCounts.sort((a, b) => {
+      // Filter out unverified users - only show users with emailVerified === true
+      const verifiedUsers = usersWithCounts.filter(user => user.emailVerified === true);
+
+      verifiedUsers.sort((a, b) => {
         const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
         const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
         return dateB - dateA;
       });
 
-      setUsers(usersWithCounts);
+      setUsers(verifiedUsers);
 
     } catch (err: any) {
       console.error("Error fetching users from Firestore:", err);
